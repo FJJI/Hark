@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Stock Item</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.media }}
+
+  <p>{{ form.item.label_tag }} {{ form.item }}</p>
+  <p>{{ form.quantity_added.label_tag }} {{ form.quantity_added }}</p>
+
+  <p>{{ form.bought_price.label_tag }} {{ form.bought_price }}</p>
+  <p>
+    {{ form.total_associated_costs.label_tag }} {{ form.total_associated_costs }}
+    <small>(Total for the batch; will be prorated per unit)</small>
+  </p>
+
+  <hr>
+
+  <p>
+    {{ form.expected_revenue.label_tag }} {{ form.expected_revenue }}
+    <small>(% over unit cost)</small>
+  </p>
+  <p>
+    {{ form.target_sale_price.label_tag }} {{ form.target_sale_price }}
+    <small>(If filled, ROI recalculates from this price)</small>
+  </p>
+
+  <div id="calc_hint" style="margin:8px 0; font-style:italic;"></div>
+
+  <button type="submit">Stock</button>
+</form>
+
+<script>
+  // Lightweight client-side preview; server remains source of truth
+  (function(){
+    const bp = document.getElementById('id_bought_price');
+    const tac = document.getElementById('id_total_associated_costs');
+    const qty = document.getElementById('id_quantity_added');
+    const roi = document.getElementById('id_expected_revenue');
+    const tgt = document.getElementById('id_target_sale_price');
+    const hint = document.getElementById('calc_hint');
+
+    function val(e){ const v = parseFloat((e && e.value) || ''); return isFinite(v) ? v : null; }
+    function qv(){ const v = parseFloat((qty && qty.value) || ''); return (isFinite(v) && v>0) ? v : null; }
+
+    function update(){
+      const vb = val(bp), vt = val(tac), vq = qv(), vr = val(roi), vg = val(tgt);
+      if (vb==null || vq==null) { hint.textContent=''; return; }
+      const unit_extra = (vt!=null ? vt : 0) / vq;
+      const unit_cost = vb + unit_extra;
+
+      if (vg!=null) {
+        // derive ROI from target price
+        const roiPct = ((vg / unit_cost) - 1) * 100;
+        hint.textContent = `Unit cost ≈ ${unit_cost.toFixed(2)} → ROI ≈ ${roiPct.toFixed(2)}%`;
+      } else if (vr!=null) {
+        // derive target price from ROI
+        const price = unit_cost * (1 + (vr/100));
+        hint.textContent = `Unit cost ≈ ${unit_cost.toFixed(2)} → Target price ≈ ${price.toFixed(2)}`;
+      } else {
+        hint.textContent = `Unit cost ≈ ${unit_cost.toFixed(2)} (enter ROI% or Target price)`;
+      }
+    }
+
+    [bp, tac, qty, roi, tgt].forEach(e => { if (e) e.addEventListener('input', update); });
+    update();
+  })();
+</script>
+{% endblock %}
